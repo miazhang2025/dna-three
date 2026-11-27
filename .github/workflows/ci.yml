@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+
+      - name: Install pnpm (version from package.json "packageManager")
+        run: npm install -g "$(node -p "require('./package.json').packageManager")"
+
+      - name: Read emsdk version
+        id: emsdk
+        run: echo "version=$(cat .emsdk-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache emsdk
+        uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ steps.emsdk.outputs.version }}
+
+      - name: Install emsdk ${{ steps.emsdk.outputs.version }}
+        run: |
+          if [ ! -x ~/emsdk/upstream/emscripten/emcc ]; then
+            git clone --depth 1 --branch "${{ steps.emsdk.outputs.version }}" https://github.com/emscripten-core/emsdk.git ~/emsdk
+            ~/emsdk/emsdk install "${{ steps.emsdk.outputs.version }}"
+          fi
+          ~/emsdk/emsdk activate "${{ steps.emsdk.outputs.version }}"
+          echo "EMSDK=$HOME/emsdk" >> "$GITHUB_ENV"
+
+      - name: Install ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - run: pnpm install --frozen-lockfile
+
+      # Licensed assets (DNA, fixtures) are never available in CI; tests that need
+      # them skip with a message. Parity and benchmarks run locally (see README).
+      - name: Build WASM
+        run: pnpm build:wasm
+
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:browser

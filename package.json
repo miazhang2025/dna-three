@@ -1,0 +1,40 @@
+{
+  "name": "dna-three",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Load characters exported from MetaHuman Creator into three.js and drive the face rig in the browser with Epic's open-source RigLogic compiled to WebAssembly. Not affiliated with or endorsed by Epic Games.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    "./riglogic": {
+      "types": "./dist/riglogic/index.d.ts",
+      "import": "./dist/riglogic/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "scripts": {
+    "build:wasm": "node native/build.mjs",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "bench": "vitest run --config vitest.bench.config.ts",
+    "reference": "uv run --project tools/reference python tools/reference/generate.py",
+    "reference:build": "sh tools/reference/build-bindings.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -47,3 +47,6 @@ playwright/.cache/
 
 # --- Claude Code local settings ---
 .claude/settings.local.json
+
+# Generated WASM glue + binaries (pnpm build:wasm)
+/src/riglogic/wasm/

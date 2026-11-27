@@ -51,4 +51,14 @@ docs/                SPEC.md, task briefs, milestone reports, notes
 - Index-based wiring between DNA, WASM outputs, and three.js objects. No per-frame string lookups.
 - Public API gets TSDoc. Internal code gets comments only where the reason is not obvious from the code.
 - Small commits with messages that say what changed and why. Update `docs/SPEC.md` in the same commit as any decision that changes it.
-- After scaffolding, replace this line with the real commands for: install, build WASM, build TS, test, browser test, benchmark.
+
+## Commands
+
+- Install: `pnpm install`
+- Build WASM: `pnpm build:wasm` (emsdk version must match `.emsdk-version`)
+- Build TS: `pnpm build`; type check: `pnpm typecheck`
+- Test (Vitest, includes parity when assets exist): `pnpm test`
+- Browser test (Playwright, Chromium): `pnpm test:browser`
+- Benchmark: `pnpm bench` (Node); Chromium numbers come from `pnpm test:browser`
+- Reference data: `pnpm reference:build`, then `pnpm reference --dna <path>`
+- Run as CI does (no licensed assets): `DNA_THREE_ASSETS=<empty dir> pnpm test`
