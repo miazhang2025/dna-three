@@ -6,14 +6,16 @@
 
 RigLogic and the DNA reader build to WebAssembly (SIMD and scalar), load a full MetaHuman head DNA in Node and in Chromium, and evaluate in **about 41 µs at LOD 1**, roughly 24× under the 1 ms target.
 
-**The parity criterion (max abs error ≤ 1e-5 against the upstream Python bindings) is not met.** The measured maximum is **2.19e-4** (joint rotations, in degrees). The cause is floating-point contraction (FMA) in the *native reference build*, not the WASM build. Built with `-ffp-contract=off`, the same reference differs from WASM by at most **3.81e-6**. The threshold has not been changed. A decision is needed; see [Parity: proposal](#proposal-mia-decides).
+**Parity passes at the unchanged 1e-5 threshold**: max abs error **3.815e-6** (Node, both builds, 1,002 samples, LOD 0 and 1) and 1.907e-6 (Chromium, 50 samples). This is against the upstream Python bindings built with `-ffp-contract=off`.
+
+The first run, against the bindings built with upstream's default flags, missed the target with 2.19e-4. The cause was floating-point contraction (FMA) in the *native reference*: WebAssembly has no FMA, so the two sides rounded differently. The tolerance was kept and the reference build changed instead (decided 2026-11-26; see [Decision](#decision)). Both runs are documented below.
 
 | Check | Target | Result |
 | --- | --- | --- |
 | Checks run on a full head DNA | report which | `assets/export/Test/Test_Head.dna` (own UE 5.8 DCC Export), 51,760,941 bytes, DNA 2.5, 8 LODs, 870 joints, 263 raw / 174 GUI controls, 782 blend shape channels, 82 animated maps ✅ |
-| Parity, all outputs, LOD 0 and 1, 1,002 samples | max abs ≤ 1e-5 | ❌ **2.19e-4** against the default-built reference. 3.81e-6 against a reference built without FMA |
+| Parity, all outputs, LOD 0 and 1, 1,002 samples | max abs ≤ 1e-5 | ✅ **3.815e-6** (reference built with `-ffp-contract=off`). The first run against the default-built reference gave 2.19e-4 |
 | `evaluate()` median, LOD 1, desktop, SIMD | ≤ 1 ms | ✅ 41.1 µs in Node, 41.5 µs in Chromium |
-| Works in Node and Chromium | both pass | ✅ both load, evaluate and agree with each other. ❌ both fail the parity assertion for the reason above |
+| Works in Node and Chromium | both pass | ✅ `pnpm test`: 12/12; `pnpm test:browser`: 1/1 |
 | WASM size, gzipped | report (target ≤ 400 KB) | SIMD 206,026 B, scalar 205,014 B ✅ |
 | No licensed files tracked by git | `git ls-files` shows none | ✅ (checked at commit; see the end of this report) |
 
@@ -26,13 +28,28 @@ RigLogic and the DNA reader build to WebAssembly (SIMD and scalar), load a full 
 | Browser | Chrome Headless Shell 159.0.8154.6 (Playwright 1.65.1), cross-origin isolated. The page's user agent says "Windows" because Playwright's `Desktop Chrome` preset sets one; the browser ran on the Mac above |
 | Emscripten | 7.0.1 |
 | Upstream | EpicGames/OpenRigLogic, branch `5.8`, commit `d3d329bbd6992ac38adc1c1b24203ceb998f75c0` (RigLogic 13.2.9-hotfix2, UE 5.8.5) |
-| Reference | Upstream Python bindings, Release, Apple clang (Xcode toolchain, clang 21), Python 3.12.16, SWIG 4.4.1, NumPy 2.5.5 |
+| Reference | Upstream Python bindings, Release, Apple clang 21.0.0, `-ffp-contract=off`, Python 3.12.16, SWIG 4.4.1, NumPy 2.5.5 |
 
 ## Parity
 
 Fixture: seed 20261126, 1,002 samples (sample 0 all zeros, sample 1 all ones, 1,000 random), evaluated at LOD 0 and LOD 1. Expression controls are uniform in [0, 1]. The 12 joint-quaternion controls feeding the RBF solver get random unit quaternions (`docs/NOTES-openriglogic.md` §8). Both sides use the upstream default `Configuration`, Euler rotations and float precision.
 
-### Against the reference as upstream builds it (the acceptance fixture)
+### Acceptance: against the reference built with `-ffp-contract=off`
+
+Node, both WASM builds (bit-identical to each other):
+
+| LOD | Output | Values | Max abs | > 1e-6 | > 1e-5 |
+| --- | --- | --- | --- | --- | --- |
+| 0 | joints | 7,845,660 | **3.815e-6** | 27 | 0 |
+| 0 | blend shapes | 783,564 | 4.470e-8 | 0 | 0 |
+| 0 | animated maps | 82,164 | 0 | 0 | 0 |
+| 1 | joints | 7,845,660 | **3.815e-6** | 27 | 0 |
+| 1 | blend shapes | 783,564 | 0 | 0 | 0 |
+| 1 | animated maps | 82,164 | 0 | 0 | 0 |
+
+Chromium, SIMD build, first 50 samples: joints 1.907e-6, blend shapes 4.47e-8 (LOD 0) and 0 (LOD 1), animated maps 0. No NaN and no NaN mismatches anywhere.
+
+### First run: against the reference as upstream builds it by default
 
 Node, both WASM builds. **The SIMD and scalar builds produce bit-identical outputs**, so one table covers both.
 
@@ -70,12 +87,13 @@ Apple clang at `-O3` on arm64 contracts `a*b + c` into fused multiply-add (`-ffp
 
 So the upstream reference itself moves by 2.19e-4 depending on one compiler flag, and the WASM build matches the non-FMA reference to within 3.81e-6. In physical terms the largest discrepancy is 0.0002° of rotation and 0.6 µm of translation.
 
-### Proposal (Mia decides)
+### Decision
 
-1. **Recommended:** keep the threshold at 1e-5 absolute and generate the reference with `-ffp-contract=off`, so both sides use the same arithmetic. This would be one CMake flag in `tools/reference/build-bindings.sh`, recorded in the fixture header. Measured max error: 3.81e-6. Not verified: whether UE's own runtime contracts. MSVC on x64 does not contract by default and UE's x64 path is SSE without FMA, so the non-FMA reference is probably the closer match to UE, but nobody has checked.
-2. Keep the default-built reference and loosen the tolerance for joints and blend shapes only, for example 5e-4 absolute (about 2.3× the observed 2.19e-4), keeping 1e-5 for animated maps.
+Decided 2026-11-26. Mia delegated the choice; the reasoning is recorded here and in `docs/SPEC.md` §13.
 
-Until you decide, `pnpm test` and `pnpm test:browser` fail on the parity assertions. That is deliberate.
+- **The threshold stays at 1e-5 absolute.** The reference is now built with `-ffp-contract=off` (`tools/reference/build-bindings.sh`), so both sides do the same arithmetic. The bindings write `build-info.json`; `generate.py` refuses to run without it; the fixture header (format 2) records `config.fpContract: "off"`; and the tests reject older fixtures.
+- **Rejected alternative:** keep the default reference and loosen joints and blend shapes to about 5e-4. That would hide real regressions of up to 50× the true WASM error.
+- **Not verified:** whether UE's own runtime uses FMA. MSVC on x64 does not contract by default, and UE's x64 path is SSE without FMA, so the non-FMA reference is probably the closer match to UE. Nobody has checked.
 
 ## Benchmark
 
@@ -125,7 +143,7 @@ The spec was corrected in `docs/SPEC.md` §5–7 and §13–14 (commit 95ec840 a
 
 ## For M1
 
-- **Blend shapes exist only at LOD 0** in this DNA: 782 channels at LOD 0, none at LOD 1–7. With v0.1 excluding LOD 0 (spec §1), the face would be driven by joints and animated maps only. This needs your decision before M1 plans morph targets (spec §13).
+- **Blend shapes exist only at LOD 0** in this DNA: 782 channels at LOD 0, none at LOD 1–7. Decided 2026-11-26: v0.1 includes head LOD 0, and body stays at LOD 1–3. M1 is accepted at LOD 1 (joints only); LOD 0 and sparse morphs come in M2. Check in M1 that the Geometry layer also carries blendshape targets only on LOD 0 meshes, since M0 only looked at the behavior-layer channel mapping. Switching between LOD 0 and 1 drops every blendshape at once, so `lod: 'auto'` needs hysteresis and a short fade (spec §13 risks).
 - **Coordinates:** the DNA declares x left, y up, z front, which are glTF's axis directions, with units of cm and degrees and rotation order `xyz`. Converting to glTF should only need translations × 0.01 and degrees → radians. The DNA library can also transform on load (`dna::Configuration::coordinateSystemTransformPolicy`), and that is worth trying first.
 - **Joint outputs are deltas from the neutral pose** (all-zero input gives exactly 0; the neutral pose is not zero). Applying neutral + delta to the joint's local transform is the documented model. Whether Euler deltas add component-wise, as assumed, still has to be checked visually in M1.
 - **`rig.bin`:** two candidates. A DNA with Geometry stripped, or `RigLogic::dump()`, which saves the optimized state and skips the optimization at load (about 44 ms today). Compare size and load time.

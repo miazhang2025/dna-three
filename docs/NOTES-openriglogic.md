@@ -90,6 +90,7 @@ These are stored per DNA in the descriptor (`DescriptorReader::getTranslationUni
   2. **Upstream links the modules against libpython** (`Python3::Python`). With a statically linked interpreter (uv's python-build-standalone) the module segfaults on import. `native/python-ref/CMakeLists.txt` aliases `Python3::Python` to `Python3::Module` before adding the submodule.
   3. The modules are produced as `.dylib`, and Python on macOS only imports `.so`. The reference build adds `.so` symlinks after install.
 - The reference build uses upstream defaults with no SIMD options, so `AnyVector` resolves to the **Scalar** path. Upstream's NEON option passes `-mfpu=neon`, which is an ARM32 flag.
+- The reference is compiled with `-ffp-contract=off`. Apple clang fuses `a*b+c` into FMA by default; WebAssembly has no FMA. With contraction on, the reference drifts by up to 2.19e-4 on the fixture head, purely from rounding (`docs/M0-REPORT.md`).
 
 ## 7. Build options for a minimal build
 

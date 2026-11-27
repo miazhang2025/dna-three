@@ -78,6 +78,10 @@ export function loadFixture(): Fixture | { skip: string } {
     return { skip: `no reference fixture for ${stem}; run: pnpm reference:build && pnpm reference --dna ${dnaPath}` };
   }
   const header = JSON.parse(readFileSync(json, 'utf8')) as FixtureHeader;
+  // Format 2+: reference built without FMA contraction, matching WASM arithmetic (docs/M0-REPORT.md).
+  if (header.format < 2 || header.config.fpContract !== 'off') {
+    throw new Error(`fixture ${stem}.json predates the -ffp-contract=off reference; run: pnpm reference:build && pnpm reference --dna ${dnaPath}`);
+  }
   const dnaBytes = readFileSync(dnaPath);
   const sha = createHash('sha256').update(dnaBytes).digest('hex');
   if (sha !== header.dna.sha256) {

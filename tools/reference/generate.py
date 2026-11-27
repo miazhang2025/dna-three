@@ -47,8 +47,12 @@ try:
 except ImportError as e:  # pragma: no cover
     sys.exit(f"Upstream Python bindings not found in {BINDINGS} ({e}). Run: pnpm reference:build")
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 2: reference built with -ffp-contract=off (config.fpContract)
 QUAT_SUFFIXES = ("qx", "qy", "qz", "qw")
+
+BUILD_INFO = json.loads((BINDINGS / "build-info.json").read_text()) if (BINDINGS / "build-info.json").exists() else {}
+if BUILD_INFO.get("fpContract") != "off":
+    sys.exit("Bindings were not built with -ffp-contract=off (no build-info.json). Rebuild: pnpm reference:build")
 
 
 def load_reader(path: Path):
@@ -183,6 +187,8 @@ def main() -> None:
         "config": {
             "calculationType": "AnyVector (resolves to Scalar: reference build has no SIMD options)",
             "floatingPointType": "Float",
+            "fpContract": BUILD_INFO["fpContract"],
+            "compiler": BUILD_INFO.get("compiler"),
             "rotationType": "EulerAngles",
             "pruningThresholds": [0.0, 0.0, 0.0],
             "dnaLayers": "RBFBehavior|MachineLearnedBehavior|TwistSwingBehavior|JointBehaviorMetadata",
