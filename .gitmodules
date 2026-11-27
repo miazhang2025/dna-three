@@ -1,0 +1,4 @@
+[submodule "native/vendor/OpenRigLogic"]
+	path = native/vendor/OpenRigLogic
+	url = https://github.com/EpicGames/OpenRigLogic.git
+	branch = 5.8

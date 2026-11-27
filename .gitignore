@@ -1,0 +1,49 @@
+# --- Licensed content: never commit (CLAUDE.md rule 2) ---
+# Fab sample content, MetaHuman exports, DNA files, and anything derived from them
+# (GLB, KTX2, reference fixtures).
+/assets/
+*.dna
+*.glb
+*.ktx2
+*.rig.bin
+
+# --- Dependencies ---
+node_modules/
+.pnpm-store/
+
+# --- Build output ---
+dist/
+build/
+native/build/
+*.tsbuildinfo
+
+# Emscripten build products live in native/build/ or dist/; generated wasm anywhere else is also not source
+*.wasm
+
+# --- Python (tools/reference only) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Test & benchmark output ---
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# --- Editor / OS ---
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# --- Env / secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Claude Code local settings ---
+.claude/settings.local.json
