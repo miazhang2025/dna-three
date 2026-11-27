@@ -133,7 +133,7 @@ RigLogic 用 Emscripten 编成一个 WASM 模块，每帧把控制器数值算�
 **编译**
 
 - 源码：OpenRigLogic 作为 git submodule，跟踪与 UE 版本对应的稳定分支（当前 `5.8`），锁定到具体 commit。上游没有 tag 和 release，稳定分支上每个 commit 对应一个 UE 热修版本。
-- SIMD 构建：上游的向量化代码只有 SSE/AVX/NEON 三种实现。WASM 版用 `RL_BUILD_WITH_SSE` 加 `-msimd128`，由 Emscripten 把 SSE intrinsics 映射到 WASM SIMD128，并关闭上游的运行时 CPU 检测（`RL_DISABLE_RUNTIME_FEATURE_DETECTION`）。另出一个纯标量的回退构建。单线程，不用 SharedArrayBuffer，避免跨域隔离的部署要求。
+- SIMD 构建：`-msimd128`，靠编译器对 RigLogic 标量路径做自动向量化，比无 SIMD 构建快约 2.4 倍。上游手写的 SSE 路径（`RL_BUILD_WITH_SSE`，Emscripten 会把 SSE intrinsics 映射到 SIMD128）在 M0 实测中速度相同、输出逐位一致，但 wasm 大约 69 KB，所以默认不编进去（`DT_RL_SSE=OFF`）。上游的运行时 CPU 检测在 WASM 里不可用，统一关闭（`RL_DISABLE_RUNTIME_FEATURE_DETECTION`）。另出一个无 SIMD 的回退构建。单线程，不用 SharedArrayBuffer，避免跨域隔离的部署要求。
 - 配置时必须开 `READ_ONLY_SOURCE_TREE=ON`，否则上游会在 submodule 里重新生成头文件。
 - 只导出一层薄的 C 接口，不用 embind，控制体积。
 
@@ -331,4 +331,4 @@ SDK 代码以 MIT 发布，不分发任何 MetaHuman 角色资产；用户用自
 | 高编号 LOD 不带或少带 blendshape | **已确认，而且更极端**：fixture 的 782 个 blendshape 通道全部只在 LOD 0 上，LOD 1–7 为 0。这与第 1 节"v0.1 不做 LOD0"冲突，见第 13 节 | `RigLogic::getBlendShapeChannelIndicesForLOD`；fixture 实测 |
 | 控制器命名（`CTRL_expressions.jawOpen`）只是示意 | **格式已确认**：raw 控制器为 `CTRL_expressions.<名字>` 251 个，外加 12 个关节四元数分量（`<关节>.qx/qy/qz/qw`，供 RBF 使用）。GUI 控制器（174 个）是 faceboard 名（`CTRL_<side>_<part>.<axis>` 形式） | fixture 实测 |
 | DCC Export 文件名 `head.dna`、`body.dna` 是示意 | **错误**：实际为 `<角色名>_Head.dna` / `<角色名>_Body.dna`，转换器不能写死文件名 | fixture 实测 |
-| 第 10 节的数字没有实测依据 | **仍未知**：M0 报告会给出 WASM 体积和 `evaluate()` 耗时 | — |
+| 第 10 节的数字没有实测依据 | **部分已测**：`evaluate()` 在 LOD1、Apple M5 上中位数 41 µs（Node 和 Chromium 都是），目标 ≤ 1 ms；WASM gzip 206 KB，目标 ≤ 400 KB；RigLogic 的 JS 封装加 glue 约 5.7 KB（gzip）。其余各项留到 M1 | `docs/M0-REPORT.md` |
